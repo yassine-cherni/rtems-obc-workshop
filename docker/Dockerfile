@@ -25,7 +25,7 @@ LABEL org.opencontainers.image.title="rtems-obc-tools" \
 RUN xbps-install -Syu xbps \
     && xbps-install -Syu \
     && xbps-install -y \
-        base-devel git make ninja pkg-config \
+        base-devel bash git make ninja pkg-config \
         vim \
         python3 python3-devel \
         unzip bison flex texinfo zlib-devel \
