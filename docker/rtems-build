@@ -1,0 +1,11 @@
+#!/bin/sh
+# Build the Waf project in the current directory for the arm/stm32f4 BSP.
+# Extra arguments go to waf, for example: rtems-build clean
+set -eu
+[ -f wscript ] || { echo "error: no wscript in $PWD" >&2; exit 1; }
+[ -w . ] || { echo "error: $PWD is not writable, run with --user \"\$(id -u):\$(id -g)\"" >&2; exit 1; }
+cp -f "$RTEMS_SUPPORT/waf" waf
+rm -rf rtems_waf
+cp -r "$RTEMS_SUPPORT/rtems_waf" rtems_waf
+./waf configure --rtems="$RTEMS_PREFIX" --rtems-bsp="$RTEMS_BSP"
+./waf "$@"

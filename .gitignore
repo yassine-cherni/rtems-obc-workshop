@@ -1,1 +1,6 @@
 build/
+**/waf
+**/rtems_waf/
+.lock-waf*
+.waf*
+__pycache__/
