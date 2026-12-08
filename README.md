@@ -234,7 +234,7 @@ The published Docker image provides:
 
 - Void Linux with glibc.
 - RTEMS 7 ARM cross-compilation toolchain (`arm-rtems7-*`).
-- RTEMS 7 kernel and `arm/stm32f4` BSP.
+- RTEMS 7 kernel and `arm/stm32f4` BSP with USART2 (PA2/PA3, 115200 baud) enabled as the console.
 - RTEMS Source Builder (RSB) build environment.
 - RTEMS Waf build system and RTEMS Waf integration.
 - `rtems-build` helper.
@@ -311,7 +311,7 @@ This compiler is not currently included in the RTEMS container. The existing bar
 
 | Lab | Topic | Description |
 |---|---|---|
-| 01 | Build chain | RTEMS toolchain, BSP configuration, compilation and linking |
+| 01 | [Build chain](labs/01-lab/README.md) | RTEMS toolchain, BSP configuration, compilation and linking. Button controlled LED counter. Explanations in [STUDENT-recap.md](labs/01-lab/STUDENT-recap.md) |
 | 02 | First boot | Building and running the first RTEMS application |
 | 03 | Scheduling and jitter | Tasks, priorities, timing and deterministic execution |
 | 04 | Priority inversion | Task synchronization and real-time scheduling issues |

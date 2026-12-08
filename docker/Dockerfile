@@ -74,11 +74,13 @@ RUN set -eux; \
 ENV PATH=${RTEMS_PREFIX}/bin:${PATH}
 
 # Layer 2: RTEMS kernel and the arm/stm32f4 BSP, plus waf and rtems_waf for labs.
+# USART2 (PA2 TX, PA3 RX, 115200 baud) is enabled because every USART is off by
+# default in this BSP, and the workshop console is wired to USART2.
 RUN set -eux; \
     git_at() { git init -q "$3"; git -C "$3" fetch -q ${4:+--depth "$4"} "$1" "$2"; git -C "$3" checkout -q --detach FETCH_HEAD; }; \
     git_at https://gitlab.rtems.org/rtems/rtos/rtems.git "$RTEMS_REF" /tmp/rtems; \
     cd /tmp/rtems; \
-    echo "[$RTEMS_BSP]" > config.ini; \
+    printf '[%s]\nSTM32F4_ENABLE_USART_2 = True\n' "$RTEMS_BSP" > config.ini; \
     ./waf configure --prefix="$RTEMS_PREFIX"; \
     ./waf; \
     ./waf install; \
@@ -87,6 +89,7 @@ RUN set -eux; \
     { echo "rtems $(git rev-parse HEAD)"; echo "rtems_waf $(git -C "$RTEMS_SUPPORT/rtems_waf" rev-parse HEAD)"; } >> "$RTEMS_SUPPORT/BUILDINFO"; \
     rm -rf "$RTEMS_SUPPORT/rtems_waf/.git"; \
     test -d "$RTEMS_PREFIX/arm-rtems7/stm32f4"; \
+    grep -rq '^#define STM32F4_ENABLE_USART_2' --include=bspopts.h "$RTEMS_PREFIX/arm-rtems7/stm32f4"; \
     cd /; rm -rf /tmp/rtems
 
 # Interactive utilities are installed after the expensive RTEMS build layers.

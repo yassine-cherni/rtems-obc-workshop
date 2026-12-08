@@ -1,0 +1,38 @@
+#
+# Lab 01: LED counter driven by the USER button.
+#
+# Build with `rtems-build` from this directory. The helper copies waf and
+# rtems_waf next to this file, runs `waf configure` for the arm/stm32f4 BSP
+# and then `waf`.
+#
+from __future__ import print_function
+
+rtems_version = "7"
+
+try:
+    import rtems_waf.rtems as rtems
+except:
+    print('error: no rtems_waf, build with rtems-build instead of calling waf directly')
+    import sys
+    sys.exit(1)
+
+def init(ctx):
+    rtems.init(ctx, version = rtems_version, long_commands = True)
+
+def bsp_configure(conf, arch_bsp):
+    pass
+
+def options(opt):
+    rtems.options(opt)
+
+def configure(conf):
+    rtems.configure(conf, bsp_configure = bsp_configure)
+
+def build(bld):
+    rtems.build(bld)
+
+    bld(features = 'c cprogram',
+        target = 'led_counter.exe',
+        cflags = '-g -O2 -Wall -Wextra',
+        source = ['src/init.c',
+                  'src/board.c'])
