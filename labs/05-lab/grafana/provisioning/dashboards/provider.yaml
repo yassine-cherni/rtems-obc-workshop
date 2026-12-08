@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: OBC Workshop
+    orgId: 1
+    folder: OBC Workshop
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

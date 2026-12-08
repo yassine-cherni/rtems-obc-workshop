@@ -1,0 +1,73 @@
+name: rtems-obc-ground-segment
+
+services:
+  influxdb:
+    image: influxdb:2.7.12-alpine
+    restart: unless-stopped
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUX_USERNAME:-obcadmin}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_PASSWORD:?Set INFLUX_PASSWORD in .env}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUX_ORG:-obc-workshop}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUX_BUCKET:-obc}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN:?Set INFLUX_TOKEN in .env}
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+      - influxdb-config:/etc/influxdb2
+    networks:
+      - ground
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    restart: unless-stopped
+    depends_on:
+      - influxdb
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_SERVER_HTTP_ADDR: 0.0.0.0
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      INFLUX_ORG: ${INFLUX_ORG:-obc-workshop}
+      INFLUX_BUCKET: ${INFLUX_BUCKET:-obc}
+      INFLUX_TOKEN: ${INFLUX_TOKEN:?Set INFLUX_TOKEN in .env}
+    ports:
+      - "${GRAFANA_BIND:-0.0.0.0}:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - ground
+
+  receiver:
+    build:
+      context: ../..
+      dockerfile: labs/05-lab/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - influxdb
+    environment:
+      RECEIVER_MODE: ${RECEIVER_MODE:-replay}
+      SERIAL_PORT: /dev/obc-uart
+      SERIAL_BAUD: ${SERIAL_BAUD:-115200}
+      REPLAY_INTERVAL_SECONDS: ${REPLAY_INTERVAL_SECONDS:-1}
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_ORG: ${INFLUX_ORG:-obc-workshop}
+      INFLUX_BUCKET: ${INFLUX_BUCKET:-obc}
+      INFLUX_TOKEN: ${INFLUX_TOKEN:?Set INFLUX_TOKEN in .env}
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    devices:
+      - "${SERIAL_DEVICE:-/dev/null}:/dev/obc-uart:rwm"
+    group_add:
+      - "${SERIAL_GID:-20}"
+    networks:
+      - ground
+
+networks:
+  ground:
+    driver: bridge
+
+volumes:
+  influxdb-data:
+  influxdb-config:
+  grafana-data:

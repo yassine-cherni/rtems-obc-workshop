@@ -4,3 +4,7 @@ build/
 .lock-waf*
 .waf*
 __pycache__/
+
+# Lab 05 local credentials
+labs/05-lab/.env
+labs/05-lab/.env.*.local

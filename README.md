@@ -1,10 +1,22 @@
 # RTEMS OBC Workshop
 
-Hands-on RTEMS 7 workshop on the STM32F407 Discovery. Six progressive labs covering the RTEMS build chain, real-time scheduling, fault tolerance, and the development of a mini spacecraft On-Board Computer (OBC).
+Hands-on RTEMS 7 workshop on the STM32F407 Discovery. Five progressive labs build one mini spacecraft On-Board Computer (OBC), from the RTEMS build chain through real-time scheduling, CCSDS packet handling, fault recovery, and a Dockerized ground-segment dashboard.
 
 The workshop uses a Raspberry Pi Pico 2 running Debug Probe firmware as a USB serial console and an STM32F407 Discovery as the target platform.
 
 Developed on Void Linux using a reproducible Docker-based RTEMS 7 development environment.
+
+## Workshop architecture
+
+The workshop develops one small OBC incrementally rather than treating each lab as an unrelated example. The STM32F407 runs the flight-side RTEMS application. The Raspberry Pi Pico 2 provides the USB-to-UART bridge used by the host for console access, telecommands, and telemetry. The final lab adds a host-side ground segment running in Docker Compose.
+
+| Segment | Components | Responsibility |
+|---|---|---|
+| Flight segment | STM32F407 Discovery, RTEMS 7 | Scheduling, packet handling, health supervision, watchdog recovery, and OBC state |
+| Debug and serial bridge | Raspberry Pi Pico 2 Debug Probe | USB-UART connection between the host and STM32F407 USART2 |
+| Ground segment | Python receiver, InfluxDB, Grafana in Docker Compose | Decode telemetry, store time-series measurements, and display OBC status in a browser |
+
+Labs 01-04 run on or communicate with the STM32F407. Lab 05 runs the ground-segment services on the host using Docker Compose; the browser is opened on the host or another machine on the workshop LAN. No X11 server is required.
 
 ## Hardware
 
@@ -302,21 +314,55 @@ This compiler is not currently included in the RTEMS container. The existing bar
 - [UART echo test](docs/uart-echo-test.md)
 - [Docker development environment](docker/README.md)
 - [Container access and hardware permissions](docs/container-access.md)
+- [Lab 01: RTEMS build chain and GPIO](labs/01-lab/README.md)
+- [Lab 02: Scheduling and timing](labs/02-lab/README.md)
+- [Lab 03: CCSDS packet handling](labs/03-lab/README.md)
+- [Lab 04: Fault tolerance and recovery](labs/04-lab/README.md)
+- [Lab 05: Ground segment dashboard](labs/05-lab/README.md)
+- [Shared OBC packet profile](labs/common/README.md)
 
 ## Firmware
 
-- [`firmware/hello-uart`](firmware/hello-uart): bare-metal USART2 test featuring a startup banner, heartbeat, button counter, and UART echo.
+- [`firmware/hello-uart`](firmware/hello-uart): bare-metal USART2 test featuring a startup banner, heartbeat, button counter, and UART echo. This is separate from the RTEMS applications used in Labs 01-04.
 
 ## Workshop labs
 
+The five labs progressively extend the same mini OBC. Each lab has a `README.md` with the hands-on procedure and a `STUDENT-recap.md` with the underlying concepts.
+
 | Lab | Topic | Description |
 |---|---|---|
-| 01 | [Build chain](labs/01-lab/README.md) | RTEMS toolchain, BSP configuration, compilation and linking. Button controlled LED counter. Explanations in [STUDENT-recap.md](labs/01-lab/STUDENT-recap.md) |
-| 02 | First boot | Building and running the first RTEMS application |
-| 03 | Scheduling and jitter | Tasks, priorities, timing and deterministic execution |
-| 04 | Priority inversion | Task synchronization and real-time scheduling issues |
-| 05 | Mini OBC | Building a small spacecraft onboard computer architecture |
-| 06 | Fault tolerance | Error detection, recovery and fault management |
+| 01 | [RTEMS build chain and GPIO](labs/01-lab/README.md) | Configure and build an RTEMS 7 application for the STM32F407, inspect the ELF, flash the binary, and exercise a button-controlled LED counter. See [STUDENT-recap.md](labs/01-lab/STUDENT-recap.md). |
+| 02 | [Real-time scheduling](labs/02-lab/README.md) | Demonstrate priority inversion and priority inheritance, then use the RTEMS Rate Monotonic Manager for periodic tasks and missed-period statistics. See [STUDENT-recap.md](labs/02-lab/STUDENT-recap.md). |
+| 03 | [CCSDS packet handling](labs/03-lab/README.md) | Add a packet-oriented command and telemetry link using CCSDS Space Packet primary headers, workshop UART framing and CRC, telecommands, acknowledgements, and housekeeping. See [STUDENT-recap.md](labs/03-lab/STUDENT-recap.md). |
+| 04 | [Fault tolerance and recovery](labs/04-lab/README.md) | Add health supervision, the STM32 independent watchdog, reset-cause reporting, fault injection, and a latched safe mode. See [STUDENT-recap.md](labs/04-lab/STUDENT-recap.md). |
+| 05 | [Dockerized ground segment](labs/05-lab/README.md) | Run a Python telemetry receiver, InfluxDB, and Grafana in Docker Compose, with replay mode and live serial mode. See [STUDENT-recap.md](labs/05-lab/STUDENT-recap.md). |
+
+Have an idea for a new lab, feature, or improvement? Add it to the workshop wishlist by [opening a GitHub issue](https://github.com/yassine-cherni/rtems-obc-workshop/issues/new).
+
+### Lab dependencies and shared OBC protocol
+
+- Lab 01 establishes the RTEMS build, flash, and GPIO workflow.
+- Lab 02 adds task coordination and periodic execution. Its default demonstration uses the RTEMS fixed-priority scheduler and Rate Monotonic Manager. EDF and CBS are discussed as advanced scheduler options, not as unique RTEMS features or as part of the baseline STM32 demo.
+- Lab 03 defines the OBC command/telemetry packet stream. Lab 04 reuses this link for fault-injection commands and recovery telemetry.
+- Lab 05 consumes the Lab 03/04 telemetry stream. Its replay mode also allows the dashboard to run without a connected board.
+
+The shared packet profile is documented in [labs/common/README.md](labs/common/README.md). It uses a six-byte CCSDS Space Packet primary header and a workshop-specific UART envelope: sync marker, packet length, CCSDS packet, and CRC-16/CCITT-FALSE. The UART envelope is a workshop framing layer, not a CCSDS transfer frame. The workshop secondary header is a compact custom header; this implementation does not claim full ECSS PUS compliance.
+
+### Lab 05 ground-segment quick start
+
+Lab 05 runs on the host, separately from the RTEMS development container. It requires Docker Engine and the Docker Compose v2 plugin. From the repository root:
+
+```bash
+cd labs/05-lab
+cp .env.example .env
+# Edit .env and replace the example credentials before starting the stack.
+docker compose up --build -d
+docker compose ps
+```
+
+Open Grafana on the Docker host at `http://localhost:3000`. To view it from another machine on the same trusted workshop LAN, open `http://HOST_LAN_IP:3000`, replacing `HOST_LAN_IP` with the Docker host's LAN address. The receiver, InfluxDB, and Grafana run in Docker; the browser runs normally on the host or client machine. No X11 server is required.
+
+The default Grafana port binding is intended for a trusted workshop LAN. Restrict it with the host firewall and change all example credentials. Do not forward port 3000 directly to the public Internet. Use a VPN or a properly secured HTTPS reverse proxy for remote access. InfluxDB is not published on a host port. See [Lab 05](labs/05-lab/README.md) for replay mode, live serial mode, and networking details.
 
 ## Project status
 
@@ -347,28 +393,32 @@ This compiler is not currently included in the RTEMS container. The existing bar
 - [x] Verify RTEMS STM32F4 application compilation
 - [x] Verify ST-LINK detection from container
 - [x] Verify Pico 2 UART console from container
-- [ ] Flash an RTEMS application onto the physical STM32F407
-- [ ] Verify physical RTEMS boot
-- [ ] Verify RTEMS UART output from the physical target
-- [ ] Verify OpenOCD debugging on the physical target
+- [x] Flash the Lab 01 RTEMS application onto the physical STM32F407 and verify the flash contents with OpenOCD
+- [x] Correct the Lab 01 RTEMS task-object configuration and rebuild the application
+- [x] Verify the Lab 01 button-controlled LED behaviour on the physical board
+- [ ] Complete the GDB debugging exercise on the physical target
+- [ ] Verify the Lab 02-04 RTEMS UART packet/console behaviour on the physical target
 
 ### Workshop labs
 
-- [ ] Lab 01: Build chain
-- [ ] Lab 02: First boot
-- [ ] Lab 03: Scheduling and jitter
-- [ ] Lab 04: Priority inversion
-- [ ] Lab 05: Mini OBC
-- [ ] Lab 06: Fault tolerance
+- [x] Lab 01: RTEMS build, flash verification, and button-controlled LED application
+- [ ] Lab 01: GDB debugging exercise
+- [ ] Lab 02: Cross-compile and validate priority inversion, priority inheritance, and rate-monotonic periods on the STM32F407
+- [ ] Lab 03: Cross-compile and validate CCSDS packet handling, UART framing, telecommands, and housekeeping telemetry
+- [ ] Lab 03: Run host-side protocol tests on the workshop machine
+- [ ] Lab 04: Validate watchdog fault injection, reset-cause reporting, and safe-mode recovery on the bench
+- [ ] Lab 05: Start the Docker Compose ground segment and verify the provisioned Grafana dashboard
+- [ ] Lab 05: Verify live serial telemetry from the physical OBC
 
 ### Documentation
 
 - [x] Initial installation guide
 - [x] Docker development environment guide
 - [x] Container access and hardware permissions guide
+- [x] Lab 02-05 instructions and student recaps added
+- [x] Shared OBC packet-profile documentation added
 - [ ] Troubleshooting guide
 - [ ] Instructor guide
-- [ ] Lab instructions and exercises
 
 ## Maintainers
 

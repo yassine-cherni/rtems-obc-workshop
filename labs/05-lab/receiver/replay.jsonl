@@ -1,0 +1,6 @@
+{"uptime_ms":1000,"rx_good":0,"crc_errors":0,"commands":0,"led_mask":1,"safe_mode":0,"boot_count":1,"watchdog_resets":0,"fault_count":0}
+{"uptime_ms":2000,"rx_good":1,"crc_errors":0,"commands":1,"led_mask":5,"safe_mode":0,"boot_count":1,"watchdog_resets":0,"fault_count":0}
+{"uptime_ms":3000,"rx_good":2,"crc_errors":0,"commands":2,"led_mask":5,"safe_mode":0,"boot_count":1,"watchdog_resets":0,"fault_count":0}
+{"uptime_ms":4000,"rx_good":3,"crc_errors":1,"commands":2,"led_mask":5,"safe_mode":0,"boot_count":1,"watchdog_resets":0,"fault_count":0}
+{"uptime_ms":5000,"rx_good":4,"crc_errors":1,"commands":3,"led_mask":8,"safe_mode":1,"boot_count":2,"watchdog_resets":1,"fault_count":1}
+{"uptime_ms":6000,"rx_good":5,"crc_errors":1,"commands":4,"led_mask":1,"safe_mode":0,"boot_count":2,"watchdog_resets":1,"fault_count":1}
