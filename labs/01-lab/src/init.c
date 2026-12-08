@@ -87,7 +87,7 @@ rtems_task Init(rtems_task_argument ignored)
 #define CONFIGURE_MICROSECONDS_PER_TICK 1000
 
 /* The button task. Init itself is configured separately. */
-#define CONFIGURE_MAXIMUM_TASKS 1
+#define CONFIGURE_MAXIMUM_TASKS 2
 
 #define CONFIGURE_RTEMS_INIT_TASKS_TABLE
 #define CONFIGURE_INIT
