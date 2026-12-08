@@ -1,21 +1,24 @@
-
 # RTEMS 7 Development Environment
 
-The RTEMS OBC Workshop uses a persistent Docker development environment.
+The RTEMS OBC Workshop uses a persistent Docker development environment based on Void Linux.
 
 The published image:
 
-`ghcr.io/yassine-cherni/rtems-obc-workshop:latest`
+```text
+ghcr.io/yassine-cherni/rtems-obc-workshop:latest
+```
 
 contains:
 
-- RTEMS 7 ARM cross-compilation toolchain
-- RTEMS 7 kernel and `arm/stm32f4` BSP
-- RTEMS Waf build system
-- `rtems-build` helper
-- OpenOCD
-- ST-Link utilities
-- Picocom
+- RTEMS 7 ARM cross-compilation toolchain (GCC, GDB, Binutils and Newlib).
+- RTEMS 7 kernel and `arm/stm32f4` Board Support Package (BSP).
+- RTEMS Waf build system and RTEMS Waf support.
+- `rtems-build` helper.
+- OpenOCD.
+- ST-Link utilities.
+- Picocom.
+- Bash, Git, Vim, Make, Ninja and Python 3.
+- `tree` and `clear` terminal utilities.
 
 The workshop repository is mounted into the container at `/work`.
 
@@ -25,15 +28,14 @@ Application source code, documentation and build outputs remain on the host.
 
 The supported setup is a native Linux host with:
 
-- Docker Engine
-- Git
-- USB access to the STM32F4 Discovery ST-Link
-- Raspberry Pi Debug Probe connected to the host
+- Docker Engine.
+- Git.
+- USB access to the STM32F4 Discovery ST-Link.
+- Raspberry Pi Debug Probe connected to the host.
 
 The published GHCR package must be public for anonymous image downloads.
 
-This setup uses Docker's privileged mode and assumes a rootful Docker daemon.
-Rootless Docker and Docker Desktop may require a different hardware-passthrough configuration.
+This setup uses Docker's privileged mode and assumes a rootful Docker daemon. Rootless Docker and Docker Desktop may require a different hardware-passthrough configuration.
 
 ## 2. Installation
 
@@ -60,17 +62,46 @@ Start the development environment:
 The launcher:
 
 1. Pulls the latest published image.
-2. Creates the persistent container if it does not exist.
-3. Mounts the repository at `/work`.
-4. Exposes the host `/dev` device tree to the container.
-5. Preserves the host user's UID and supplementary groups.
-6. Opens an interactive Bash shell inside the container.
+2. Creates a persistent container if one does not exist.
+3. Sets the container hostname to `ws`.
+4. Mounts the repository at `/work`.
+5. Exposes the host `/dev` device tree to the container.
+6. Runs the development shell using the invoking host user's UID and GID.
+7. Passes the host user's supplementary group IDs into the container.
+8. Opens an interactive Bash shell.
 
-The repository is available at:
+The container runs the interactive shell as the invoking host user by default, not root.
+
+### 2.1 Terminal prompt
+
+The interactive Bash configuration provides a prompt displaying the username, container hostname and current directory.
+
+Example:
+
+```text
+ros2@ws:/work$
+```
+
+When changing directories:
+
+```text
+ros2@ws:/opt/rtems/7$
+```
+
+Typing `cd` without arguments returns to the workshop repository:
 
 ```bash
+cd
+pwd
+```
+
+Expected:
+
+```text
 /work
 ```
+
+The `tree` and `clear` commands are also available.
 
 ## 3. Persistent Container
 
@@ -120,9 +151,71 @@ rtems-obc-workshop:backup-<timestamp>
 
 The `/work` bind mount is stored directly on the host and is not part of that backup because it already persists independently.
 
-**Important:** Changes in `/work` survive container removal. Changes made elsewhere inside the container survive ordinary stopping and restarting, but should be backed up before deleting or recreating the container.
+**Important:** If you delete and clone the repository again at the same filesystem path, recreate the container:
 
-## 4. Working with RTEMS
+```bash
+./run.sh --recreate
+```
+
+This refreshes the existing bind mount to the newly cloned repository.
+
+Changes in `/work` survive container removal. Changes made elsewhere inside the container survive ordinary stopping and restarting, but should be backed up before deleting or recreating the container.
+
+## 4. User and Administrative Access
+
+### 4.1 Default development user
+
+The default interactive shell uses the host user's numeric UID and GID.
+
+This keeps files generated inside `/work` accessible to the host user.
+
+Normal workshop operations do not require root:
+
+- Compiling RTEMS applications.
+- Running OpenOCD.
+- Accessing ST-Link.
+- Using Picocom.
+- Communicating with the Raspberry Pi Debug Probe.
+- Inspecting build outputs.
+
+### 4.2 Optional root shell
+
+Root is available for administrative operations such as installing additional packages.
+
+Open a root shell from the host:
+
+```bash
+docker exec -u 0:0 -it \
+  -w /work \
+  rtems-obc-workshop \
+  bash --rcfile /tmp/.bashrc -i
+```
+
+The prompt will become:
+
+```text
+root@ws:/work#
+```
+
+Install an additional package:
+
+```bash
+xbps-install -Sy package-name
+```
+
+There is no need to use `sudo` when already running as root.
+
+Exit the root shell:
+
+```bash
+exit
+```
+
+The normal development environment remains non-root by default.
+
+**Note:** Packages installed interactively are not automatically included in a newly published Docker image. To make a package permanently available to all participants, add it to the Dockerfile and rebuild the image.
+
+## 5. Working with RTEMS
 
 Enter a workshop application directory containing a `wscript`:
 
@@ -160,9 +253,9 @@ Inspect the RTEMS source revisions used to build the image:
 cat /opt/rtems/app-support/BUILDINFO
 ```
 
-The `rtems-build` helper copies the Waf support files into the current application directory and configures the STM32F4 BSP.
+The `rtems-build` helper prepares the RTEMS Waf support files and configures the STM32F4 BSP for the current application.
 
-## 5. Hardware Access
+## 6. Hardware Access
 
 The container is launched with:
 
@@ -171,16 +264,24 @@ The container is launched with:
 --volume /dev:/dev
 ```
 
+It also receives the invoking host user's supplementary group IDs through Docker `--group-add`.
+
 This provides access to the host's USB device nodes and serial-device symlinks.
 
-It is intentionally broad. Only use this privileged environment with the trusted workshop image.
+The privileged configuration is intentionally retained for this local hardware workshop. Use this environment only with trusted workshop code and participants.
 
-### 5.1 Raspberry Pi Debug Probe UART
+### 6.1 Raspberry Pi Debug Probe UART
 
 Check available serial devices:
 
 ```bash
 ls -l /dev/serial/by-id/
+```
+
+The Raspberry Pi Debug Probe normally appears as:
+
+```text
+/dev/serial/by-id/usb-Raspberry_Pi_Debugprobe...-if01
 ```
 
 Start the serial console:
@@ -199,7 +300,7 @@ Ctrl-X
 
 The serial port is exposed directly from the host.
 
-### 5.2 STM32F4 Discovery ST-Link
+### 6.2 STM32F4 Discovery ST-Link
 
 Check that the ST-Link is detected:
 
@@ -207,7 +308,7 @@ Check that the ST-Link is detected:
 st-info --probe
 ```
 
-Flash an RTEMS application:
+Flash an RTEMS application using OpenOCD:
 
 ```bash
 openocd \
@@ -218,23 +319,60 @@ openocd \
 
 Both OpenOCD and the ST-Link utilities run inside the container.
 
-### 5.3 Hardware Permissions
+### 6.3 Hardware Permissions
 
-The launcher passes the host user's supplementary group IDs to the container.
+The launcher forwards the host user's supplementary numeric group IDs.
 
-If serial or ST-Link access is denied:
+Check your host permissions:
 
 ```bash
 id
+id -nG
+ls -l /dev/ttyACM*
 ls -l /dev/serial/by-id/
 ls -l /dev/bus/usb/
 ```
 
-Check the device's host ownership and permissions. The host user must have permission to access the relevant device. Host udev rules determine device-node ownership and permissions.
+If serial devices are owned by the `dialout` group, ensure your host account belongs to it:
 
-If you change your host group membership, log out and back in before restarting the development environment.
+```bash
+getent group dialout
+```
 
-## 6. Container Persistence and Source Code
+A host administrator can add the account:
+
+```bash
+usermod -aG dialout USERNAME
+```
+
+Replace `USERNAME` with the actual host username.
+
+Log out and back in so the new group membership becomes active.
+
+Then recreate the persistent container so Docker receives the updated supplementary groups:
+
+```bash
+./run.sh --recreate
+```
+
+If device nodes are owned by another group, grant the host account membership in that actual device group instead.
+
+Host udev rules determine device-node ownership and permissions.
+
+### 6.4 Verified Hardware Configuration
+
+The workshop hardware setup consists of:
+
+| Device | Function |
+|---|---|
+| STM32F407 Discovery | RTEMS target |
+| On-board ST-Link V2 | Programming and debugging |
+| Raspberry Pi Pico 2 | Debug Probe firmware and USB-UART bridge |
+| Void Linux workstation | Docker host and development environment |
+
+The serial console uses 115200 baud, 8 data bits, no parity and 1 stop bit.
+
+## 7. Container Persistence and Source Code
 
 The repository is mounted read-write:
 
@@ -262,9 +400,9 @@ This allows you to use your normal editor, Git client and terminal while compili
 
 Do not use `docker run --rm` for the persistent development environment.
 
-## 7. Maintainers
+## 8. Maintainers
 
-### Local image build
+### 8.1 Local image build
 
 ```bash
 docker build -t rtems-obc:local docker/
@@ -276,13 +414,13 @@ Use the local image:
 RTEMS_IMAGE=rtems-obc:local ./run.sh
 ```
 
-### Freeze RTEMS source revisions
+### 8.2 Freeze RTEMS source revisions
 
 The Dockerfile accepts commit SHAs for:
 
-- RSB
-- RTEMS
-- RTEMS Waf
+- RTEMS Source Builder (RSB).
+- RTEMS.
+- RTEMS Waf.
 
 Example:
 
@@ -294,19 +432,42 @@ docker build -t rtems-obc:local \
   docker/
 ```
 
-### GitHub Actions
+The exact revisions used are recorded in:
 
-The workflow:
+```text
+/opt/rtems/app-support/BUILDINFO
+```
 
-1. Builds the RTEMS toolchain image.
-2. Pushes a commit-specific image to GHCR.
-3. Builds the smoke-test application.
-4. Verifies the resulting executable and BUILDINFO.
-5. Updates the `latest` tag only after successful testing.
+### 8.3 GitHub Actions
 
-Expect approximately 40–90 minutes for a fresh toolchain build.
+The workflow builds and publishes the RTEMS development image.
 
-### GHCR Package Visibility
+It:
+
+1. Checks out the repository.
+2. Sets up Docker Buildx.
+3. Builds the RTEMS toolchain and BSP image.
+4. Uses GitHub Actions BuildKit caching to reuse Docker build layers between runs.
+5. Pushes a commit-specific image to GHCR.
+6. Builds the RTEMS smoke-test application.
+7. Checks the resulting executable and `BUILDINFO`.
+8. Verifies the development utilities, including Bash, Vim, tree and clear.
+9. Updates the `latest` tag only after all validation steps pass.
+
+The BuildKit cache uses:
+
+```yaml
+cache-from: type=gha,scope=rtems-obc-workshop
+cache-to: type=gha,scope=rtems-obc-workshop,mode=max,ignore-error=true
+```
+
+The first build after enabling caching populates the cache. Subsequent builds can reuse unchanged layers instead of rebuilding the entire RTEMS toolchain and BSP.
+
+A fresh build without a reusable cache can take approximately 40–90 minutes.
+
+The workflow runs automatically on pushes to `main` that modify files under `docker/` or the workflow itself. It can also be started manually through GitHub Actions.
+
+### 8.4 GHCR Package Visibility
 
 After the first successful publication:
 
@@ -317,4 +478,8 @@ After the first successful publication:
 
 Public GHCR packages can be pulled without GitHub authentication.
 
+## 9. Additional Documentation
 
+For additional details about user permissions, USB access, serial devices and optional root administration, see:
+
+[Container access and hardware permissions](docs/container-access.md)

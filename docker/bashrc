@@ -1,0 +1,20 @@
+# Interactive shell configuration for the RTEMS OBC Workshop.
+# run.sh supplies RTEMS_HOST_USER and sets the container hostname to "ws".
+
+if (( EUID == 0 )); then
+    _RTEMS_PROMPT_USER=root
+else
+    _RTEMS_PROMPT_USER="${RTEMS_HOST_USER:-$(id -un 2>/dev/null || printf 'uid%s' "$(id -u)")}"
+fi
+
+# Show username, hostname and current directory.
+PS1='\[\e[1;32m\]'"${_RTEMS_PROMPT_USER}"'\[\e[0m\]@\h:\[\e[1;34m\]\w\[\e[0m\]\$ '
+
+# Return to the workshop repository when cd is used without arguments.
+cd() {
+    if (($# == 0)); then
+        builtin cd /work
+    else
+        builtin cd "$@"
+    fi
+}

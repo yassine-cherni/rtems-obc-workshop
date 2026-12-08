@@ -55,6 +55,8 @@ jobs:
           context: docker
           push: true
           tags: ${{ env.IMAGE }}:${{ env.TAG }}
+          cache-from: type=gha,scope=rtems-obc-workshop
+          cache-to: type=gha,scope=rtems-obc-workshop,mode=max,ignore-error=true
 
       # Compile a small RTEMS application to validate the toolchain and BSP.
       - name: Smoke test
@@ -79,8 +81,12 @@ jobs:
         run: |
           docker run --rm "$IMAGE:$TAG" sh -ec '
             test -x /usr/bin/bash
+            test -r /tmp/.bashrc
+            bash -n /tmp/.bashrc
             command -v bash
             command -v vim
+            command -v tree
+            command -v clear
             command -v rtems-build
             command -v picocom
             command -v openocd

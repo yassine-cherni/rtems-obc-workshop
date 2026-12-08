@@ -105,6 +105,7 @@ fi
 HOST_GROUP_ARGS=()
 HOST_UID="$(id -u)"
 HOST_GID="$(id -g)"
+HOST_USER="$(id -un)"
 
 for gid in $(id -G); do
     if [[ "$gid" != "$HOST_GID" ]]; then
@@ -165,12 +166,14 @@ if docker container inspect "$CONTAINER" >/dev/null 2>&1; then
             "$CONTAINER"
         )"
 
+        EXISTING_HOSTNAME="$(docker inspect --format '{{.Config.Hostname}}' "$CONTAINER")"
         EXISTING_IMAGE="$(docker inspect --format '{{.Image}}' "$CONTAINER")"
         CURRENT_IMAGE="$(docker image inspect --format '{{.Id}}' "$IMAGE")"
 
         # Recreate if the image or hardware configuration has changed.
         if [[ "$EXISTING_PRIVILEGED" != true ||
               "$EXISTING_DEV_MOUNT" != /dev ||
+              "$EXISTING_HOSTNAME" != ws ||
               "$EXISTING_IMAGE" != "$CURRENT_IMAGE" ]]; then
 
             echo "The existing container needs updating."
@@ -201,7 +204,7 @@ if ! docker container inspect "$CONTAINER" >/dev/null 2>&1; then
 
     docker run -d \
         --name "$CONTAINER" \
-        --hostname rtems-workshop \
+        --hostname ws \
         --restart unless-stopped \
         --init \
         --privileged \
@@ -209,6 +212,7 @@ if ! docker container inspect "$CONTAINER" >/dev/null 2>&1; then
         "${HOST_GROUP_ARGS[@]}" \
         --workdir /work \
         --env HOME=/tmp \
+        --env "RTEMS_HOST_USER=${HOST_USER}" \
         --mount "type=bind,source=${ROOT_DIR},target=/work" \
         --mount "type=bind,source=/dev,target=/dev" \
         "$IMAGE" \

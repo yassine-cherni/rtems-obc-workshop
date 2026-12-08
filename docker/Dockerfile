@@ -89,5 +89,13 @@ RUN set -eux; \
     test -d "$RTEMS_PREFIX/arm-rtems7/stm32f4"; \
     cd /; rm -rf /tmp/rtems
 
+# Interactive utilities are installed after the expensive RTEMS build layers.
+# Changes here do not invalidate the toolchain or BSP build layers.
+USER root
+RUN xbps-install -Sy tree ncurses \
+    && rm -rf /var/cache/xbps/*
+COPY --chmod=644 bashrc /tmp/.bashrc
+USER rtems
+
 WORKDIR /work
 CMD ["bash"]
