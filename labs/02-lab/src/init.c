@@ -80,7 +80,7 @@ static void wait_forever(rtems_id semaphore)
   require_success(rtems_semaphore_obtain(semaphore, RTEMS_WAIT, RTEMS_NO_TIMEOUT));
 }
 
-static void signal(rtems_id semaphore)
+static void release_semaphore(rtems_id semaphore)
 {
   require_success(rtems_semaphore_release(semaphore));
 }
@@ -91,13 +91,13 @@ static void low_task(rtems_task_argument arg)
   wait_forever(gate_low_id);
   wait_forever(mutex_id);
   record_event(EV_LOW_LOCKED);
-  signal(gate_low_locked_id);
+  release_semaphore(gate_low_locked_id);
 
   /* Hold the mutex while asleep.  The medium task becomes runnable meanwhile. */
   require_success(rtems_task_wake_after(PI_LOW_HOLD_TICKS));
-  signal(mutex_id);
+  release_semaphore(mutex_id);
   record_event(EV_LOW_UNLOCKED);
-  signal(done_low_id);
+  release_semaphore(done_low_id);
   rtems_task_exit();
 }
 
@@ -108,8 +108,8 @@ static void high_task(rtems_task_argument arg)
   record_event(EV_HIGH_WAITING);
   wait_forever(mutex_id);
   record_event(EV_HIGH_ACQUIRED);
-  signal(mutex_id);
-  signal(done_high_id);
+  release_semaphore(mutex_id);
+  release_semaphore(done_high_id);
   rtems_task_exit();
 }
 
@@ -127,7 +127,7 @@ static void medium_task(rtems_task_argument arg)
     work_sink++;
   }
   record_event(EV_MEDIUM_END);
-  signal(done_medium_id);
+  release_semaphore(done_medium_id);
   rtems_task_exit();
 }
 
@@ -173,19 +173,19 @@ static void run_priority_inversion(void)
   create_semaphore(rtems_build_name('L','O','C','K'), 1,
                    mutex_attributes, &mutex_id);
   create_semaphore(rtems_build_name('G','L','O','W'), 0,
-                   RTEMS_BINARY_SEMAPHORE | RTEMS_FIFO, &gate_low_id);
+                   RTEMS_SIMPLE_BINARY_SEMAPHORE | RTEMS_FIFO, &gate_low_id);
   create_semaphore(rtems_build_name('L','O','K','D'), 0,
-                   RTEMS_BINARY_SEMAPHORE | RTEMS_FIFO, &gate_low_locked_id);
+                   RTEMS_SIMPLE_BINARY_SEMAPHORE | RTEMS_FIFO, &gate_low_locked_id);
   create_semaphore(rtems_build_name('G','H','I','G'), 0,
-                   RTEMS_BINARY_SEMAPHORE | RTEMS_FIFO, &gate_high_id);
+                   RTEMS_SIMPLE_BINARY_SEMAPHORE | RTEMS_FIFO, &gate_high_id);
   create_semaphore(rtems_build_name('G','M','E','D'), 0,
-                   RTEMS_BINARY_SEMAPHORE | RTEMS_FIFO, &gate_medium_id);
+                   RTEMS_SIMPLE_BINARY_SEMAPHORE | RTEMS_FIFO, &gate_medium_id);
   create_semaphore(rtems_build_name('D','L','O','W'), 0,
-                   RTEMS_BINARY_SEMAPHORE | RTEMS_FIFO, &done_low_id);
+                   RTEMS_SIMPLE_BINARY_SEMAPHORE | RTEMS_FIFO, &done_low_id);
   create_semaphore(rtems_build_name('D','H','I','G'), 0,
-                   RTEMS_BINARY_SEMAPHORE | RTEMS_FIFO, &done_high_id);
+                   RTEMS_SIMPLE_BINARY_SEMAPHORE | RTEMS_FIFO, &done_high_id);
   create_semaphore(rtems_build_name('D','M','E','D'), 0,
-                   RTEMS_BINARY_SEMAPHORE | RTEMS_FIFO, &done_medium_id);
+                   RTEMS_SIMPLE_BINARY_SEMAPHORE | RTEMS_FIFO, &done_medium_id);
 
   {
     rtems_id id;
@@ -194,11 +194,11 @@ static void run_priority_inversion(void)
     create_task(rtems_build_name('H','I','G','H'), PRIORITY_HIGH, high_task, &id);
   }
 
-  signal(gate_low_id);
+  release_semaphore(gate_low_id);
   wait_forever(gate_low_locked_id);
-  signal(gate_high_id);
+  release_semaphore(gate_high_id);
   /* High blocks on the mutex; Init then releases the medium-priority task. */
-  signal(gate_medium_id);
+  release_semaphore(gate_medium_id);
 
   wait_forever(done_low_id);
   wait_forever(done_high_id);
