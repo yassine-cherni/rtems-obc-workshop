@@ -80,7 +80,7 @@ RUN set -eux; \
     git_at() { git init -q "$3"; git -C "$3" fetch -q ${4:+--depth "$4"} "$1" "$2"; git -C "$3" checkout -q --detach FETCH_HEAD; }; \
     git_at https://gitlab.rtems.org/rtems/rtos/rtems.git "$RTEMS_REF" /tmp/rtems; \
     cd /tmp/rtems; \
-    printf '[%s]\nSTM32F4_ENABLE_USART_2 = True\n' "$RTEMS_BSP" > config.ini; \
+    printf '[%s]\nSTM32F4_ENABLE_USART_2 = True\nSTM32F4_ENABLE_USART_3 = False\n' "$RTEMS_BSP" > config.ini; \
     ./waf configure --prefix="$RTEMS_PREFIX"; \
     ./waf; \
     ./waf install; \
